@@ -11,7 +11,8 @@
     "test:watch": "vitest",
     "test:e2e": "node --experimental-strip-types tests/e2e/play-match.ts",
     "typecheck": "tsc --noEmit",
-    "check:db": "node scripts/check-db.mjs"
+    "check:db": "node scripts/check-db.mjs",
+    "smoke": "node scripts/smoke.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "^2.4.0",
