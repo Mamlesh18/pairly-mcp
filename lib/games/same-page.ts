@@ -226,10 +226,12 @@ export const samePage: GameModule = {
     view.your_correct = reveal.right[me];
     view.partner_correct = reveal.right[them];
     view.same_picks = `${reveal.same} of ${reveal.total}`;
+    const winner = round.result?.winnerSeat ?? null;
+    const verdict = winner === null ? "It's a draw!" : winner === seat ? "You win this round!" : `${partner} wins this round!`;
     return {
       view,
       next_action: "start_round",
-      say_to_player: `You guessed ${reveal.right[me]} of ${reveal.total} right, ${partner} guessed ${reveal.right[them]}. You picked the same answer on ${reveal.same} of ${reveal.total}. ${reveal.highlight} ${round.result?.line ?? ""}`.trim(),
+      say_to_player: `You guessed ${reveal.right[me]} of ${reveal.total} right, ${partner} guessed ${reveal.right[them]}. ${verdict} You picked the same answer on ${reveal.same} of ${reveal.total}. ${reveal.highlight}`,
     };
   },
 };

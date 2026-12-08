@@ -65,6 +65,10 @@ function normalizeGuess(answer: unknown): { guess_index: number } {
   return { guess_index: parsed.data.guess_index };
 }
 
+function inSeconds(n: number): string {
+  return n === 1 ? "1 second" : `${n} seconds`;
+}
+
 function roleOf(round: RoundDoc, seat: Seat): "owner" | "guesser" {
   return round.ownerSeat === seat ? "owner" : "guesser";
 }
@@ -150,13 +154,15 @@ export const twoTruths: GameModule = {
     const owner = displayName(room, ownerSeat);
     const guesser = displayName(room, guesserSeat);
 
+    const rawSecs =
+      data.collectingAt && data.guessedAt
+        ? Math.round((new Date(data.guessedAt).getTime() - new Date(data.collectingAt).getTime()) / 1000)
+        : null;
+    // Only worth mentioning when it was quick.
+    const seconds = correct && rawSecs !== null && rawSecs <= 60 ? Math.max(rawSecs, 1) : null;
     let line: string;
     if (correct) {
-      const secs =
-        data.collectingAt && data.guessedAt
-          ? Math.round((new Date(data.guessedAt).getTime() - new Date(data.collectingAt).getTime()) / 1000)
-          : null;
-      line = secs !== null && secs <= 60 ? `${guesser} caught the lie in ${Math.max(secs, 1)} seconds!` : `${guesser} spotted the lie!`;
+      line = seconds !== null ? `${guesser} caught the lie in ${inSeconds(seconds)}!` : `${guesser} spotted the lie!`;
     } else {
       line = `${owner} fooled ${guesser}!`;
     }
@@ -170,7 +176,7 @@ export const twoTruths: GameModule = {
     return {
       winnerSeat: correct ? guesserSeat : ownerSeat,
       line,
-      reveal: { lie_index: data.lieIndex, guess_index: guess, correct },
+      reveal: { lie_index: data.lieIndex, guess_index: guess, correct, seconds },
       starter,
     };
   },
@@ -212,7 +218,12 @@ export const twoTruths: GameModule = {
 
     // Revealed: both seats see everything.
     const result = round.result;
-    const reveal = (result?.reveal ?? {}) as { lie_index?: number; guess_index?: number; correct?: boolean };
+    const reveal = (result?.reveal ?? {}) as {
+      lie_index?: number;
+      guess_index?: number;
+      correct?: boolean;
+      seconds?: number | null;
+    };
     const ownerView = role === "owner";
     view.statements = statements.map((text, i) => ({
       number: i + 1,
@@ -227,8 +238,18 @@ export const twoTruths: GameModule = {
     delete view.partner_submitted;
     const lieNo = (reveal.lie_index ?? 0) + 1;
     const guessNo = (reveal.guess_index ?? 0) + 1;
-    const picked = ownerView ? `${partner} picked statement ${guessNo}.` : `You picked statement ${guessNo}.`;
-    const say = `Statement ${lieNo} was the lie. ${picked} ${result?.line ?? ""}`;
-    return { view, next_action: "start_round", say_to_player: say.trim() };
+    // Personal wording: "you" for the viewer, the nickname for the partner.
+    const quick = reveal.seconds ? ` in ${inSeconds(reveal.seconds)}` : "";
+    let outcome: string;
+    if (ownerView) {
+      outcome = reveal.correct
+        ? `${partner} caught your lie${quick}! Point to ${partner}.`
+        : `${partner} picked statement ${guessNo}, so you fooled them! Point to you.`;
+    } else {
+      outcome = reveal.correct
+        ? `You caught the lie${quick}! Point to you.`
+        : `You picked statement ${guessNo}, so ${partner} fooled you! Point to ${partner}.`;
+    }
+    return { view, next_action: "start_round", say_to_player: `Statement ${lieNo} was the lie. ${outcome}` };
   },
 };

@@ -175,3 +175,28 @@ describe("generic views", () => {
     expect(viewFor(room, 1).next_action).toBe("submit");
   });
 });
+
+describe("reveal wording", () => {
+  const S2 = ["I have been to Ladakh twice", "I cannot swim at all", "I once met a famous cricketer"];
+  function revealed(correct: boolean): RoomDoc {
+    const t0 = new Date("2026-12-08T10:00:00Z");
+    const round = makeRound({
+      game: "two_truths",
+      phase: "collecting",
+      ownerSeat: 1,
+      data: { statements: S2, lieIndex: 2, story: null, collectingAt: t0, guessedAt: new Date(t0.getTime() + 12_000) },
+      submissions: { "1": { statements: S2, lie_index: 2, story: null }, "2": { guess_index: correct ? 2 : 0 } },
+    });
+    const out = twoTruths.reveal(makeRoom({ round }), round);
+    return makeRoom({ round: { ...round, phase: "revealed", result: { winnerSeat: out.winnerSeat, line: out.line, reveal: out.reveal } } });
+  }
+
+  it("speaks to each player as 'you' and names the partner", () => {
+    const caught = revealed(true);
+    expect(viewFor(caught, 2).say_to_player).toMatch(/^Statement 3 was the lie\. You caught the lie in 12 seconds! Point to you\./);
+    expect(viewFor(caught, 1).say_to_player).toMatch(/^Statement 3 was the lie\. Riya caught your lie in 12 seconds! Point to Riya\./);
+    const fooled = revealed(false);
+    expect(viewFor(fooled, 2).say_to_player).toMatch(/so Arjun fooled you! Point to Arjun\./);
+    expect(viewFor(fooled, 1).say_to_player).toMatch(/Riya picked statement 1, so you fooled them! Point to you\./);
+  });
+});

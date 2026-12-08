@@ -105,7 +105,7 @@ describe("Two Truths and a Lie", () => {
     expect(twoTruths.isComplete(right)).toBe(true);
     const r1 = twoTruths.reveal(room, right);
     expect(r1.winnerSeat).toBe(2);
-    expect(r1.line).toMatch(/Riya caught the lie in \d+ seconds!/);
+    expect(r1.line).toBe("Riya caught the lie in 1 second!"); // guessed at the same instant: singular
     expect(r1.starter).toMatch(/Ask Arjun/);
 
     const wrong = apply(room, collecting, 2, { guess_index: (lie + 1) % 3 });

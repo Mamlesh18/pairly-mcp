@@ -9,7 +9,7 @@
     "lint": "eslint",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "node --experimental-strip-types tests/e2e/play-match.ts",
+    "test:e2e": "node tests/e2e/play-match.mts",
     "typecheck": "tsc --noEmit",
     "check:db": "node scripts/check-db.mjs",
     "smoke": "node scripts/smoke.mjs"
