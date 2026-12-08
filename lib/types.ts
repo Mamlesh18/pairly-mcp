@@ -54,6 +54,8 @@ export interface HistoryEntry {
   line: string;
   /** Fun stat for the recap, e.g. Same Page match rate. */
   stat?: { kind: "match_rate"; same: number; total: number };
+  /** A conversation starter the recap may repeat, e.g. "Ask Arjun for the story behind statement 2". */
+  starter?: string;
 }
 
 export interface RecapDoc {
