@@ -26,3 +26,13 @@ export const GAME_INFO: Record<GameId, GameInfo> = {
 };
 
 export const GAME_IDS = Object.keys(GAME_INFO) as GameId[];
+
+import type { GameModule } from "./types";
+import { twoTruths } from "./two-truths";
+import { samePage } from "./same-page";
+
+/** Game logic by id. Adding a game: one module plus one line here (and one GAME_INFO entry). */
+export const GAMES: Record<GameId, GameModule> = {
+  two_truths: twoTruths,
+  same_page: samePage,
+};

@@ -1,14 +1,6 @@
+import { displayName } from "./names";
 import type { RecapDoc, RoomDoc, Seat } from "./types";
 import { otherSeat, seatKey } from "./types";
-
-/** The name used for a seat. If both players chose the same nickname, add the seat number. */
-export function displayName(room: Pick<RoomDoc, "seats">, seat: Seat): string {
-  const me = room.seats.find((s) => s.seat === seat);
-  const other = room.seats.find((s) => s.seat !== seat);
-  const name = me?.nickname ?? `Player ${seat}`;
-  if (other && other.nickname.toLowerCase() === name.toLowerCase()) return `${name} (player ${seat})`;
-  return name;
-}
 
 export function decideWinner(score: RoomDoc["match"]["score"]): Seat | "tie" {
   if (score["1"] > score["2"]) return 1;
@@ -70,3 +62,5 @@ export function buildRecap(
 
   return { score, winner: rounds === 0 ? "tie" : winner, reason, endedBySeat, lines, stake: room.stake };
 }
+
+export { displayName };

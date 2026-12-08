@@ -186,7 +186,9 @@ describe("ending over MCP", () => {
 
     const seen = await call(B, "get_status", { player_token: tokenB });
     expect(seen.data).toMatchObject({ status: "ended", next_action: "show_recap" });
-    expect((seen.data.recap as Json).lines).toEqual((ended.data.recap as Json).lines);
+    expect(seen.data.recap).toEqual({ result: "tie", score: { you: 0, partner: 0 } });
+    expect(seen.data.say_to_player).toContain("Loser makes chai");
+    expect(seen.data.say_to_player).toContain("now deleted");
     expect(await (await roomsCollection()).countDocuments()).toBe(0);
   });
 
@@ -225,5 +227,83 @@ describe("logging", () => {
       spy.mockRestore();
       errSpy.mockRestore();
     }
+  });
+});
+
+describe("playing rounds over MCP", () => {
+  const S = ["मैं दो बार लद्दाख गया हूँ 🏔️", "I have never seen snow in my life", "I can sing every song from DDLJ"];
+  const size = (t: string) => Buffer.byteLength(t, "utf8");
+
+  it("plays Two Truths with secrets hidden until the reveal, every response under 2 KB", async () => {
+    const { tokenA, tokenB } = await pairUp(A, B, { best_of: 1, stake: "Loser plans the next video date, all of it" });
+    const started = await call(A, "start_round", { player_token: tokenA, game: "two_truths" });
+    expect(started.data.next_action).toBe("submit");
+    const roundId = (started.data.round as Json).round_id as string;
+
+    const notYet = await call(B, "submit", { player_token: tokenB, round_id: roundId, answer: { guess_index: 0 }, player_confirmed: true });
+    expect((notYet.data.error as Json).code).toBe("NOT_YOUR_ROLE");
+    expect(notYet.data.current).toBeTruthy();
+
+    const owner = await call(A, "submit", {
+      player_token: tokenA, round_id: roundId,
+      answer: { statements: S, lie_index: 1, story: "Snow? Every winter in Manali!" }, player_confirmed: true,
+    });
+    expect(owner.data.next_action).toBe("wait");
+
+    const guesserView = await call(B, "get_status", { player_token: tokenB });
+    expect(guesserView.data.next_action).toBe("submit");
+    expect(guesserView.text).not.toMatch(/Manali|is_lie|lie_?index/);
+    const lieNumber = ((owner.data.round as Json).your_statements as Json[]).findIndex((s) => s.is_lie);
+
+    const reveal = await call(B, "submit", { player_token: tokenB, round_id: roundId, answer: { guess_index: lieNumber }, player_confirmed: true });
+    expect(reveal.data.status).toBe("ended");
+    expect(reveal.text).toContain("Manali");
+    expect(reveal.data.say_to_player).toMatch(/caught the lie/);
+    expect(reveal.data.say_to_player).toMatch(/Riya wins 1–0/);
+
+    for (const r of [started, owner, guesserView, reveal]) expect(size(r.text)).toBeLessThan(2048);
+  });
+
+  it("requires player_confirmed: true", async () => {
+    const { tokenA } = await pairUp(A, B);
+    const started = await call(A, "start_round", { player_token: tokenA, game: "two_truths" });
+    const res = await call(A, "submit", {
+      player_token: tokenA, round_id: (started.data.round as Json).round_id,
+      answer: { statements: S, lie_index: 0 }, player_confirmed: false,
+    });
+    expect(res.isError).toBe(true);
+  });
+
+  it("plays Same Page; the reveal and the final recap stay under 2 KB", async () => {
+    const { tokenA, tokenB } = await pairUp(A, B, { best_of: 1, stake: "x".repeat(60) });
+    const started = await call(A, "start_round", { player_token: tokenA, game: "same_page", options: { category: "travel" } });
+    const round = started.data.round as Json;
+    const prompts = round.prompts as Json[];
+    expect(prompts).toHaveLength(5);
+    const answers = (mine: string, guess: string) => prompts.map((p) => ({ prompt_id: p.prompt_id, mine, guess }));
+
+    const first = await call(A, "submit", { player_token: tokenA, round_id: round.round_id, answer: { answers: answers("a", "b") }, player_confirmed: true });
+    expect(first.data.next_action).toBe("wait");
+    const waiting = await call(B, "get_status", { player_token: tokenB });
+    expect(waiting.data.next_action).toBe("submit");
+    expect((waiting.data.round as Json).partner_submitted).toBe(true);
+
+    const last = await call(B, "submit", { player_token: tokenB, round_id: round.round_id, answer: { answers: answers("b", "a") }, player_confirmed: true });
+    expect(last.data.status).toBe("ended");
+    expect(((last.data.round as Json).results as Json[])).toHaveLength(5);
+    expect(size(last.text)).toBeLessThan(2048);
+
+    const seenByA = await call(A, "get_status", { player_token: tokenA });
+    expect(seenByA.data.status).toBe("ended");
+    expect(size(seenByA.text)).toBeLessThan(2048);
+    expect(await (await roomsCollection()).countDocuments()).toBe(0);
+  });
+
+  it("returns the current view with ROUND_IN_PROGRESS", async () => {
+    const { tokenA, tokenB } = await pairUp(A, B);
+    await call(A, "start_round", { player_token: tokenA, game: "same_page" });
+    const res = await call(B, "start_round", { player_token: tokenB });
+    expect((res.data.error as Json).code).toBe("ROUND_IN_PROGRESS");
+    expect(((res.data.current as Json).round as Json).game).toBe("same_page");
   });
 });

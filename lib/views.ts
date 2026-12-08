@@ -1,5 +1,7 @@
-import { GAME_INFO } from "./games/registry";
+import { GAME_INFO, GAMES } from "./games/registry";
 import { tokenTail } from "./ids";
+import { partnerLabel } from "./names";
+import { now } from "./time";
 import type { RecapDoc, RoomDoc, Seat } from "./types";
 import { otherSeat, seatKey } from "./types";
 
@@ -24,9 +26,9 @@ export interface RoundView {
   phase: string;
   /** "owner" / "guesser" for games with roles; "player" when both act the same way. */
   your_role: string;
-  you_submitted: boolean;
-  partner_submitted: boolean;
-  deadline_at: string;
+  you_submitted?: boolean;
+  partner_submitted?: boolean;
+  deadline_at?: string;
   /** Game-specific, already redacted for this seat. */
   [key: string]: unknown;
 }
@@ -34,8 +36,10 @@ export interface RoundView {
 export interface RecapView {
   result: "you_won" | "partner_won" | "tie";
   score: { you: number; partner: number };
-  lines: string[];
-  stake: string | null;
+  /** Omitted when the same lines are already in say_to_player. */
+  lines?: string[];
+  /** Omitted when the stake line is already in say_to_player. */
+  stake?: string | null;
 }
 
 export interface SeatView {
@@ -61,21 +65,9 @@ export interface RoundPresentation {
   say_to_player: string;
 }
 
-export type RoundPresenter = (room: RoomDoc, seat: Seat) => RoundPresentation;
-
-let presentRound: RoundPresenter | null = null;
-
-/** Games register their presenter here, so views.ts does not import game modules directly. */
-export function setRoundPresenter(fn: RoundPresenter): void {
-  presentRound = fn;
-}
-
-export function partnerLabel(room: RoomDoc, seat: Seat): string {
-  const me = room.seats.find((s) => s.seat === seat);
-  const other = room.seats.find((s) => s.seat === otherSeat(seat));
-  if (!other) return "your partner";
-  if (me && me.nickname.toLowerCase() === other.nickname.toLowerCase()) return "your partner";
-  return other.nickname;
+function presentRound(room: RoomDoc, seat: Seat): RoundPresentation | null {
+  if (!room.round) return null;
+  return GAMES[room.round.game]?.present(room, seat) ?? null;
 }
 
 export function recapFor(recap: RecapDoc, seat: Seat): RecapView {
@@ -120,10 +112,28 @@ export function viewFor(room: RoomDoc, seat: Seat, opts: { token?: string } = {}
   }
 
   if (room.status === "ended") {
-    if (room.recap) view.recap = recapFor(room.recap, seat);
+    // The recap lines go in say_to_player only, so they are not sent twice.
+    if (room.recap) {
+      // Lines and stake are in say_to_player; send them once.
+      const { result, score } = recapFor(room.recap, seat);
+      view.recap = { result, score };
+    }
+    delete view.last_round;
     view.next_action = "show_recap";
+    const final = room.round?.phase === "revealed" ? presentRound(room, seat) : null;
+    if (final) view.round = final.view;
+    const finalLine = room.round?.result?.line;
+    // Skip recap lines the final reveal already says: its own line, and a one-round match rate.
+    const onlyOneSamePage = room.history.filter((h) => h.stat?.kind === "match_rate").length === 1;
+    const lines = (room.recap?.lines ?? ["The game has ended."]).filter(
+      (l) =>
+        !final ||
+        ((!finalLine || !l.includes(finalLine)) &&
+          !(onlyOneSamePage && room.round?.game === "same_page" && l.startsWith("You picked the same answer"))),
+    );
     view.say_to_player = [
-      ...(room.recap?.lines ?? ["The game has ended."]),
+      ...(final ? [final.say_to_player] : []),
+      ...lines,
       "Every answer from this game is now deleted. Say \"start a Pairly game\" to play again.",
     ].join("\n");
     return view;
@@ -136,25 +146,34 @@ export function viewFor(room: RoomDoc, seat: Seat, opts: { token?: string } = {}
   }
 
   const round = room.round;
-  if (round && round.phase !== "revealed" && presentRound) {
-    const p = presentRound(room, seat);
+  const p = presentRound(room, seat);
+  if (round && p && round.phase !== "revealed") {
     view.round = p.view;
     view.next_action = p.next_action;
     view.say_to_player = p.say_to_player;
+    if (round.deadlineAt.getTime() < now().getTime() && p.next_action === "wait") {
+      // A quiet partner never blocks the game: the stuck round can be replaced and counts as a draw.
+      view.round.stuck = true;
+      view.next_action = "start_round";
+      view.say_to_player += ` This round has been waiting a while. Say "new round" to replace it; it will count as a draw.`;
+    }
     return view;
-  }
-
-  if (round && round.phase === "revealed" && presentRound) {
-    view.round = presentRound(room, seat).view;
   }
 
   const roundNo = room.history.length + 1;
   const games = Object.values(GAME_INFO)
     .map((g) => g.name)
     .join(" or ");
+  let lead = `You're paired with ${partner}! `;
+  if (round && p) {
+    view.round = p.view;
+    lead = `${p.say_to_player} `;
+  } else if (view.last_round) {
+    lead = `${view.last_round.line} `;
+  }
   view.next_action = "start_round";
-  view.say_to_player =
-    (view.last_round ? `${view.last_round.line} ` : `You're paired with ${partner}! `) +
-    `Ready for round ${roundNo} of ${room.match.bestOf}? Pick ${games}, or I'll choose.`;
+  view.say_to_player = `${lead}Ready for round ${roundNo} of ${room.match.bestOf}? Pick ${games}, or I'll choose.`;
   return view;
 }
+
+export { partnerLabel };
