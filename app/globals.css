@@ -1,49 +1,105 @@
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg: #fffaf5;
+  --fg: #2b2118;
+  --muted: #6f5f52;
+  --accent: #c2410c;
+  --card: #ffffff;
+  --line: #eadfd4;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --bg: #1a1512;
+    --fg: #f3ebe4;
+    --muted: #b8a99c;
+    --accent: #fb923c;
+    --card: #241d19;
+    --line: #3a2f28;
   }
-}
-
-html {
-  height: 100%;
-}
-
-html,
-body {
-  max-width: 100vw;
-  overflow-x: hidden;
-}
-
-body {
-  min-height: 100%;
-  display: flex;
-  flex-direction: column;
-  color: var(--foreground);
-  background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
 }
 
 * {
   box-sizing: border-box;
-  padding: 0;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+.page {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 48px 20px 80px;
+}
+
+h1 {
+  font-size: 2.4rem;
+  margin: 0 0 8px;
+  color: var(--accent);
+}
+
+h2 {
+  font-size: 1.3rem;
+  margin: 40px 0 12px;
+}
+
+h3 {
+  font-size: 1.05rem;
+  margin: 20px 0 6px;
+}
+
+.lead {
+  font-size: 1.1rem;
+  color: var(--muted);
   margin: 0;
 }
 
-a {
-  color: inherit;
-  text-decoration: none;
+.note {
+  color: var(--muted);
+  font-size: 0.95rem;
 }
 
-@media (prefers-color-scheme: dark) {
-  html {
-    color-scheme: dark;
-  }
+.url {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.url code {
+  flex: 1;
+  overflow-wrap: anywhere;
+  font-size: 0.95rem;
+}
+
+.url button {
+  border: none;
+  background: var(--accent);
+  color: #fff;
+  border-radius: 8px;
+  padding: 6px 14px;
+  font: inherit;
+  cursor: pointer;
+}
+
+dt {
+  font-weight: 600;
+  margin-top: 12px;
+}
+
+dd {
+  margin: 2px 0 0;
+  color: var(--muted);
+}
+
+q {
+  font-style: italic;
 }
